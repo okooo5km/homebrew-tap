@@ -21,12 +21,17 @@ jobs:
           tap_path="$(brew --repository)/Library/Taps/okooo5km/homebrew-tap"
           mkdir -p "$(dirname "$tap_path")"
           ln -s "$GITHUB_WORKSPACE" "$tap_path"
+          # Homebrew 7+ refuses to load casks from untrusted third-party taps
+          brew trust okooo5km/tap
 
       - name: Check for outdated casks
         id: livecheck
         run: |
-          brew livecheck --cask --tap okooo5km/tap --newer-only --json 2>/dev/null > /tmp/livecheck.json || echo "[]" > /tmp/livecheck.json
-          cat /tmp/livecheck.json
+          # Do not swallow errors: a failing livecheck must fail the job
+          brew livecheck --cask --tap okooo5km/tap --newer-only --quiet --json > /tmp/livecheck-raw.json
+          cat /tmp/livecheck-raw.json
+          # Per-cask errors show up as entries without a version; skip them
+          jq '[.[] | select(.version.outdated == true)]' /tmp/livecheck-raw.json > /tmp/livecheck.json
           count=$(jq length /tmp/livecheck.json)
           echo "count=$count" >> "$GITHUB_OUTPUT"
 
