@@ -1,6 +1,6 @@
 cask "orchard" do
-  version "0.6.4"
-  sha256 "874a9244d90e641637e7fc3c4906883c35c101e9552dadf105838e0d4a97d6c0"
+  version "0.6.6"
+  sha256 "80bc0b0cda1a03a24ba88ea8a395cdd1129086274eca1503ce471c2945e4a574"
 
   url "https://releases.5km.tech/orchard/Orchard-#{version}.dmg"
   name "Orchard"
