@@ -40,8 +40,13 @@ jobs:
         id: livecheck
         run: |
           # Do not swallow errors: a failing livecheck must fail the job
-          brew livecheck --cask --tap okooo5km/tap --newer-only --quiet --json > /tmp/livecheck-raw.json
-          cat /tmp/livecheck-raw.json
+          brew livecheck --cask --tap okooo5km/tap --quiet --json > /tmp/livecheck-raw.json
+          jq -c '.[] | {cask, version}' /tmp/livecheck-raw.json
+          # Guard against casks being silently skipped (e.g. platform mismatch)
+          checked=$(jq '[.[] | select(.version.latest != null)] | length' /tmp/livecheck-raw.json)
+          total=$(ls Casks/*.rb | wc -l)
+          echo "Checked $checked of $total casks"
+          if [ "$checked" -eq 0 ]; then echo "::error::livecheck checked no casks"; exit 1; fi
           # Per-cask errors show up as entries without a version; skip them
           jq '[.[] | select(.version.outdated == true)]' /tmp/livecheck-raw.json > /tmp/livecheck.json
           count=$(jq length /tmp/livecheck.json)
