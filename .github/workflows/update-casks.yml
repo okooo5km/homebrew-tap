@@ -10,11 +10,23 @@ permissions:
 
 jobs:
   update:
-    runs-on: macos-latest
+    # Linux runners: macOS arm64 runners often fail to be acquired (capacity),
+    # and this job only needs brew livecheck + curl, no macOS-specific tooling.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up Homebrew
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+          echo "/home/linuxbrew/.linuxbrew/sbin" >> "$GITHUB_PATH"
+          # Preinstalled Homebrew may lag behind; `brew trust` needs Homebrew 7+
+          brew update --quiet
+          brew --version
 
       - name: Register tap with Homebrew
         run: |
@@ -58,14 +70,14 @@ jobs:
             url_template=$(grep -m1 'url "' "$cask_file" | sed 's/.*url "\(.*\)"/\1/' | sed "s/#{version}/$new_version/g")
 
             echo "Downloading: $url_template"
-            curl -L -o /tmp/download.dmg "$url_template"
-            new_sha256=$(shasum -a 256 /tmp/download.dmg | awk '{print $1}')
-            rm -f /tmp/download.dmg
+            curl -fL --retry 3 -o "$RUNNER_TEMP/download" "$url_template"
+            new_sha256=$(sha256sum "$RUNNER_TEMP/download" | awk '{print $1}')
+            rm -f "$RUNNER_TEMP/download"
             echo "SHA256: $new_sha256"
 
             # Update version and sha256 in cask file
-            sed -i '' "s/version \".*\"/version \"$new_version\"/" "$cask_file"
-            sed -i '' "s/sha256 \".*\"/sha256 \"$new_sha256\"/" "$cask_file"
+            sed -i "s/version \".*\"/version \"$new_version\"/" "$cask_file"
+            sed -i "s/sha256 \".*\"/sha256 \"$new_sha256\"/" "$cask_file"
 
             echo "Updated $cask_file:"
             cat "$cask_file"
